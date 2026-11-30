@@ -70,7 +70,9 @@ main{flex:1;display:grid;grid-template-columns:1fr 360px;min-height:0}
 .clip .top{display:flex;gap:10px;align-items:center;cursor:pointer}
 .clip img,.clip .ph0{width:44px;height:64px;object-fit:cover;border-radius:8px;background:#000;flex-shrink:0}
 .clip .meta{flex:1;min-width:0}.clip .meta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.clip .meta small{color:var(--mut);font-size:11px}
-.clip .num{width:22px;height:22px;border-radius:50%;background:var(--ac);display:grid;place-items:center;font-size:11px;font-weight:800;flex-shrink:0}
+.clip .num{width:46px;flex:none!important;height:28px;border-radius:8px;background:var(--ac)!important;border:none!important;color:#fff;font-weight:800;font-size:12px;padding:0 4px!important;cursor:pointer}
+.clip .grip{cursor:grab;color:var(--mut);font-size:16px;padding:0 2px;user-select:none;flex-shrink:0}.clip .grip:active{cursor:grabbing}
+.clip.dragging{opacity:.4}.clip.dropB{box-shadow:0 3px 0 0 var(--ac2)}.clip.dropA{box-shadow:0 -3px 0 0 var(--ac2)}
 .clip select,.setrow select{background:var(--p1);border:1px solid var(--line);border-radius:8px;padding:5px 7px;flex:1}
 .setrow{display:flex;gap:8px;margin-bottom:10px}
 .trans{display:flex;align-items:center;gap:8px;margin:-4px 0 10px;padding:0 6px;color:var(--mut);font-size:12px}
@@ -466,7 +468,7 @@ function tick(){
 function addFiles(list){
   const fl=[...list].filter(f=>f.type.startsWith('video')||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name));if(!fl.length){toast('Please choose video files');return}
   if(!vbox.isConnected)document.body.appendChild(vbox);
-  fl.forEach(f=>{const v=mkVideo(URL.createObjectURL(f)),c={id:cid++,name:f.name.replace(/\.[^.]+$/,''),v,url:v.src,dur:0,in:0,out:0,trans:clips.length?'fade':'cut',vol:1,ready:false,thumb:''};clips.push(c);
+  fl.forEach(f=>{const v=mkVideo(URL.createObjectURL(f)),c={id:cid++,mod:f.lastModified||0,name:f.name.replace(/\.[^.]+$/,''),v,url:v.src,dur:0,in:0,out:0,trans:clips.length?'fade':'cut',vol:1,ready:false,thumb:''};clips.push(c);
     v.addEventListener('loadedmetadata',async()=>{if(!isFinite(v.duration)){v.currentTime=1e7;await once(v,'seeked');v.currentTime=0;await once(v,'seeked')}
       c.dur=v.duration;c.out=c.dur;c.vw=v.videoWidth||1080;c.vh=v.videoHeight||1920;c.ready=true;connectClip(c);await makeThumb(c);onClipsChanged()},{once:true});
     v.addEventListener('error',()=>{toast('Could not read '+f.name);clips=clips.filter(x=>x!==c);onClipsChanged()},{once:true})});
@@ -500,10 +502,11 @@ function renderClips(){
   $('#pane-clips').innerHTML=`<div class="setrow"><label class="btn primary" style="flex:1;justify-content:center">＋ Add videos<input type="file" id="file2" accept="video/*" multiple hidden></label></div>
   <div class="setrow"><select id="fmtSel" title="Output size">${opt({auto:'Size: same as first clip','1080x1920':'9:16 · Reels / Shorts','1920x1080':'16:9 · YouTube','1080x1080':'1:1 · Square post','1080x1350':'4:5 · Instagram feed'},fmtMode)}</select>
   <select id="fitSel" title="How clips of other shapes fit">${opt({fill:'Fill (crop edges)',fit:'Fit (blurred sides)'},fitMode)}</select></div>
-  ${r.length?`<p class="hint" style="margin-bottom:10px">${r.length} clip${r.length>1?'s':''} · total ${fmt(P.duration)} · ▲▼ reorder · sliders trim · ✂ Split cuts at playhead</p>`:'<div class="empty">Add 2 or more videos — they play one after another as a single video.<br><br>Then trim each clip, pick a transition between them, and add effects.</div>'}
+  ${r.length>1?`<div class="setrow"><select id="sortSel"><option value="">↕ Auto-sort clips…</option><option value="name">By file name (1, 2, 10…)</option><option value="date">By file date (oldest first)</option><option value="dateD">By file date (newest first)</option><option value="rev">Reverse current order</option></select></div>`:''}
+  ${r.length?`<p class="hint" style="margin-bottom:10px">${r.length} clip${r.length>1?'s':''} · total ${fmt(P.duration)} · #No / ⠿ drag / ▲▼ reorder · sliders trim · ✂ Split cuts at playhead</p>`:'<div class="empty">Add 2 or more videos — they play one after another as a single video.<br><br>Then trim each clip, pick a transition between them, and add effects.</div>'}
   ${r.map((c,i)=>`${i?`<div class="trans">↓ Transition <select data-tr="${c.id}">${opt(TRANS,c.trans)}</select></div>`:''}
   <div class="clip ${cur===c?'cur':''}" data-cid="${c.id}">
-    <div class="top" data-act="go"><span class="num">${i+1}</span>${c.thumb?`<img src="${c.thumb}" alt="">`:'<div class="ph0"></div>'}<div class="meta"><b>${c.name.replace(/</g,'&lt;')}</b><small>${c.ready?`${fmt(clen(c))} used of ${fmt(c.dur)}`:'loading…'}</small></div>
+    <div class="top" data-act="go"><span class="grip" draggable="true" title="Drag to reorder">⠿</span><select class="num" data-pos="${c.id}" title="Change position">${r.map((_,j)=>`<option value="${j}" ${j===i?'selected':''}>#${j+1}</option>`).join('')}</select>${c.thumb?`<img src="${c.thumb}" alt="">`:'<div class="ph0"></div>'}<div class="meta"><b>${c.name.replace(/</g,'&lt;')}</b><small>${c.ready?`${fmt(clen(c))} used of ${fmt(c.dur)}`:'loading…'}</small></div>
       <button class="btn sm" data-act="up" ${i?'':'disabled'} title="Move up">▲</button><button class="btn sm" data-act="down" ${i<r.length-1?'':'disabled'} title="Move down">▼</button><button class="btn sm" data-act="del" title="Remove clip">✕</button></div>
     ${c.ready?`<div class="row"><label>Start</label><input type="range" data-k="in" min="0" max="${c.dur}" step="0.05" value="${c.in}"><output>${c.in.toFixed(1)}s</output><button class="btn sm" data-act="setIn" title="Start here (playhead)">⏱</button></div>
     <div class="row"><label>End</label><input type="range" data-k="out" min="0" max="${c.dur}" step="0.05" value="${c.out}"><output>${c.out.toFixed(1)}s</output><button class="btn sm" data-act="setOut" title="End here (playhead)">⏱</button></div>
@@ -527,6 +530,17 @@ pc.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)ret
   else if(act==='down'&&i<clips.length-1){[clips[i+1],clips[i]]=[clips[i],clips[i+1]];P.pause();onClipsChanged()}
   else if(act==='del'){removeClip(c)}
   else if(act==='setIn'||act==='setOut'){if(cur!==c){toast('Play or click inside this clip first');return}const lt=c.in+(P.T-c.start);if(act==='setIn')c.in=Math.min(lt,c.out-.1);else c.out=Math.max(lt,c.in+.1);onClipsChanged()}});
+function moveClip(c,to){const i=clips.indexOf(c);to=clamp(to,0,clips.length-1);if(i<0||i===to)return;clips.splice(i,1);clips.splice(to,0,c);P.pause();onClipsChanged(false);P.seek(c.start);toast(`Moved “${c.name}” to #${to+1}`)}
+const natural=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+function sortClips(how){if(how==='name')clips.sort((a,b)=>natural.compare(a.name,b.name));else if(how==='date')clips.sort((a,b)=>a.mod-b.mod);else if(how==='dateD')clips.sort((a,b)=>b.mod-a.mod);else if(how==='rev')clips.reverse();else return;
+  P.pause();onClipsChanged(false);toast('Clips re-ordered')}
+pc.addEventListener('change',e=>{const t=e.target;if(t.dataset.pos){moveClip(clips.find(x=>x.id==t.dataset.pos),+t.value)}else if(t.id==='sortSel'){sortClips(t.value)}});
+pc.addEventListener('click',e=>{if(e.target.closest('.num,.grip'))e.stopPropagation()},true);
+let dragC=null;
+pc.addEventListener('dragstart',e=>{const g=e.target.closest&&e.target.closest('.grip');if(!g){e.preventDefault();return}const el=g.closest('.clip');dragC=clips.find(x=>x.id==el.dataset.cid);el.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',el.dataset.cid);try{e.dataTransfer.setDragImage(el,20,20)}catch{}});
+pc.addEventListener('dragover',e=>{if(!dragC)return;const el=e.target.closest('.clip');pc.querySelectorAll('.dropA,.dropB').forEach(x=>x.classList.remove('dropA','dropB'));if(!el)return;e.preventDefault();const r=el.getBoundingClientRect();el.classList.add(e.clientY<r.top+r.height/2?'dropA':'dropB')});
+pc.addEventListener('drop',e=>{if(!dragC)return;e.preventDefault();const el=e.target.closest('.clip');if(el){const t=clips.find(x=>x.id==el.dataset.cid);if(t!==dragC){const r=el.getBoundingClientRect(),after=e.clientY>=r.top+r.height/2;const rest=clips.filter(x=>x!==dragC);let to=rest.indexOf(t)+(after?1:0);moveClip(dragC,to)}}});
+pc.addEventListener('dragend',()=>{dragC=null;pc.querySelectorAll('.dragging,.dropA,.dropB').forEach(x=>x.classList.remove('dragging','dropA','dropB'))});
 $('#splitBtn').onclick=splitAt;
 $('#file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
 $('#drop').onclick=()=>$('#file').click();
